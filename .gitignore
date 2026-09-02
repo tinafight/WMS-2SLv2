@@ -1,0 +1,11 @@
+.idea/
+.vscode/
+*.iml
+backend/target/
+frontend/node_modules/
+frontend/dist/
+.run/
+logs/
+.env
+*.log
+

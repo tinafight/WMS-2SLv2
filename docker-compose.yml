@@ -1,0 +1,23 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: wms-demo-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: wms_demo
+      MYSQL_USER: wms_demo
+      MYSQL_PASSWORD: wms_demo
+      MYSQL_ROOT_PASSWORD: wms_demo_root
+    ports:
+      - "3307:3306"
+    volumes:
+      - wms-demo-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -pwms_demo_root --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  wms-demo-mysql-data:
+
