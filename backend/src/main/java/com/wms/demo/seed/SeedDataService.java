@@ -1,5 +1,6 @@
 package com.wms.demo.seed;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wms.demo.domain.LocationStatus;
 import com.wms.demo.domain.PlanStatus;
 import com.wms.demo.domain.Region;
@@ -152,8 +153,6 @@ public class SeedDataService {
                 Region.BACK, new SingleRule(6, 2, 32, null)
         ));
 
-        applyFinalLocationProfile(byCode);
-
         List<WarehouseLocationEntity> result = new ArrayList<>(byCode.values());
         result.sort(Comparator.comparing(WarehouseLocationEntity::getCode));
         return result;
@@ -172,6 +171,7 @@ public class SeedDataService {
                 List<DoubleGroup> yGroups = byY.get(i + rule.firstY());
                 int empty = rule.emptyByY()[i];
                 int half = rule.halfByY()[i];
+                int outerOccupiedHalf = rule.outerOccupiedHalfByY()[i];
                 emptyTotal += empty;
                 halfTotal += half;
                 int cursor = 0;
@@ -179,7 +179,11 @@ public class SeedDataService {
                     setEmpty(yGroups.get(cursor++));
                 }
                 for (int index = 0; index < half; index++) {
-                    setInnerOccupied(yGroups.get(cursor++));
+                    if (index < outerOccupiedHalf) {
+                        setOuterOccupied(yGroups.get(cursor++));
+                    } else {
+                        setInnerOccupied(yGroups.get(cursor++));
+                    }
                 }
                 while (cursor < yGroups.size()) {
                     if (occupiedAssigned < rule.occupiedBothCount()) {
@@ -201,112 +205,13 @@ public class SeedDataService {
 
         int cursor = 0;
         for (int i = 0; i < rule.emptyCount(); i++) setEmpty(groups.get(cursor++));
-        for (int i = 0; i < rule.halfCount(); i++) setInnerOccupied(groups.get(cursor++));
+        for (int i = 0; i < rule.innerOccupiedHalfCount(); i++) setInnerOccupied(groups.get(cursor++));
+        for (int i = 0; i < rule.outerOccupiedHalfCount(); i++) setOuterOccupied(groups.get(cursor++));
         for (int i = 0; i < rule.occupiedBothCount(); i++) setOccupied(groups.get(cursor++));
         for (int i = 0; i < rule.disabledBothCount(); i++) setDisabled(groups.get(cursor++));
         if (cursor != groups.size()) {
             throw new IllegalStateException("双托组规则未覆盖全部组");
         }
-    }
-
-    /**
-     * Keep the formal area totals and the documented A01/A02 availability profile
-     * while distributing half-filled double groups in the physically reachable
-     * direction: INNER occupied, OUTER available.
-     */
-    private void applyFinalLocationProfile(Map<String, WarehouseLocationEntity> byCode) {
-        configureRegion(byCode, "A01", Region.FRONT,
-                new int[]{0, 0, 0, 2, 3, 5}, new int[]{0, 0, 0, 0, 0, 0}, 15, 5);
-        configureRegion(byCode, "A01", Region.MIDDLE,
-                new int[]{2, 2, 2, 5, 5, 5}, new int[]{1, 1, 1, 0, 0, 0}, 3, 3);
-        configureRegion(byCode, "A01", Region.BACK,
-                new int[]{5, 5, 5, 5, 5, 5, 5, 5}, new int[]{0, 0, 0, 0, 0, 0, 0, 0}, 0, 0);
-        configureSingles(byCode, "A01", Region.FRONT, 28, 2);
-        configureSingles(byCode, "A01", Region.MIDDLE, 28, 2);
-        configureSingles(byCode, "A01", Region.BACK, 30, 10);
-
-        configureRegion(byCode, "A02", Region.FRONT,
-                new int[]{10, 10, 7, 7, 5, 5}, new int[]{0, 0, 1, 1, 0, 0}, 9, 5);
-        configureRegion(byCode, "A02", Region.MIDDLE,
-                new int[]{7, 7, 5, 5, 5, 5}, new int[]{1, 1, 0, 0, 0, 0}, 18, 6);
-        configureRegion(byCode, "A02", Region.BACK,
-                new int[]{5, 5, 5, 5, 2, 2, 0, 0}, new int[]{0, 0, 0, 0, 1, 1, 0, 0}, 45, 9);
-
-        configureRegionWithoutY(byCode, "A04", Region.FRONT, 24, 0, 5, 1);
-        configureRegionWithoutY(byCode, "A04", Region.MIDDLE, 24, 0, 6, 0);
-        configureRegionWithoutY(byCode, "A04", Region.BACK, 29, 1, 5, 5);
-        configureSingles(byCode, "A04", Region.FRONT, 24, 6);
-        configureSingles(byCode, "A04", Region.MIDDLE, 20, 10);
-        configureSingles(byCode, "A04", Region.BACK, 38, 2);
-    }
-
-    private void configureRegion(Map<String, WarehouseLocationEntity> byCode, String aisle, Region region,
-                                 int[] emptyByY, int[] innerOccupiedByY,
-                                 int occupiedBothCount, int disabledBothCount) {
-        List<DoubleGroup> groups = groups(byCode, aisle, region);
-        int firstY = regionStartY(region);
-        int occupiedAssigned = 0;
-        int disabledAssigned = 0;
-        for (int index = 0; index < emptyByY.length; index++) {
-            int y = firstY + index;
-            List<DoubleGroup> yGroups = groups.stream()
-                    .filter(group -> Integer.parseInt(group.inner().getYCode().substring(1)) == y)
-                    .toList();
-            int cursor = 0;
-            for (int count = 0; count < emptyByY[index]; count++) setEmpty(yGroups.get(cursor++));
-            for (int count = 0; count < innerOccupiedByY[index]; count++) {
-                setInnerOccupied(yGroups.get(cursor++));
-            }
-            while (cursor < yGroups.size()) {
-                if (occupiedAssigned < occupiedBothCount) {
-                    setOccupied(yGroups.get(cursor++));
-                    occupiedAssigned++;
-                } else {
-                    setDisabled(yGroups.get(cursor++));
-                    disabledAssigned++;
-                }
-            }
-        }
-        require(occupiedAssigned == occupiedBothCount && disabledAssigned == disabledBothCount,
-                "重排后的双托组规则不一致: " + aisle + "-" + region);
-    }
-
-    private void configureRegionWithoutY(Map<String, WarehouseLocationEntity> byCode, String aisle, Region region,
-                                         int emptyCount, int innerOccupiedCount,
-                                         int occupiedBothCount, int disabledBothCount) {
-        List<DoubleGroup> groups = groups(byCode, aisle, region);
-        int cursor = 0;
-        for (int count = 0; count < emptyCount; count++) setEmpty(groups.get(cursor++));
-        for (int count = 0; count < innerOccupiedCount; count++) setInnerOccupied(groups.get(cursor++));
-        for (int count = 0; count < occupiedBothCount; count++) setOccupied(groups.get(cursor++));
-        for (int count = 0; count < disabledBothCount; count++) setDisabled(groups.get(cursor++));
-        require(cursor == groups.size(), "重排后的双托组未覆盖全部组: " + aisle + "-" + region);
-    }
-
-    private void configureSingles(Map<String, WarehouseLocationEntity> byCode, String aisle, Region region,
-                                  int occupiedCount, int disabledCount) {
-        List<WarehouseLocationEntity> singles = byCode.values().stream()
-                .filter(location -> location.getAisleCode().equals(aisle))
-                .filter(location -> location.getPairedXCode() == null)
-                .filter(location -> location.getRegion() == region)
-                .sorted(Comparator.comparing(WarehouseLocationEntity::getCode))
-                .toList();
-        require(singles.size() == occupiedCount + disabledCount,
-                "重排后的单深位数量不一致: " + aisle + "-" + region);
-        for (int index = 0; index < occupiedCount; index++) setOccupied(singles.get(index));
-        for (int index = occupiedCount; index < singles.size(); index++) setDisabled(singles.get(index));
-    }
-
-    private List<DoubleGroup> groups(Map<String, WarehouseLocationEntity> byCode, String aisle, Region region) {
-        return byCode.values().stream()
-                .filter(location -> location.getAisleCode().equals(aisle))
-                .filter(location -> location.getSide().name().equals("INNER"))
-                .filter(location -> location.getRegion() == region)
-                .map(inner -> new DoubleGroup(inner,
-                        byCode.get(inner.getPairedXCode() + "-" + inner.getYCode() + "-" + inner.getZCode())))
-                .sorted(Comparator.comparing((DoubleGroup group) -> group.inner().getYCode())
-                        .thenComparing(group -> group.inner().getCode()))
-                .toList();
     }
 
     private void applySingles(Map<String, WarehouseLocationEntity> byCode, String aisle,
@@ -356,23 +261,23 @@ public class SeedDataService {
     private Map<String, GroupRule> groupRules() {
         Map<String, GroupRule> rules = new LinkedHashMap<>();
         rules.put("A01-FRONT", GroupRule.byY(30, 1, new int[]{0, 0, 0, 0, 0, 1},
-                new int[]{0, 0, 0, 0, 0, 3}, 1, 3, 21, 5));
+                new int[]{0, 0, 0, 0, 0, 3}, new int[]{0, 0, 0, 0, 0, 0}, 1, 3, 21, 5));
         rules.put("A01-MIDDLE", GroupRule.byY(30, 7, new int[]{2, 1, 0, 1, 2, 2},
-                new int[]{1, 2, 1, 3, 1, 3}, 8, 11, 8, 3));
+                new int[]{1, 2, 1, 3, 1, 3}, new int[]{0, 0, 0, 1, 0, 0}, 8, 11, 8, 3));
         rules.put("A01-BACK", GroupRule.byY(40, 13, new int[]{4, 4, 4, 3, 3, 2, 1, 1},
-                new int[]{0, 0, 0, 1, 1, 1, 3, 4}, 22, 10, 5, 3));
+                new int[]{0, 0, 0, 1, 1, 1, 3, 4}, new int[]{0, 0, 0, 0, 0, 1, 1, 2}, 22, 10, 5, 3));
         rules.put("A02-FRONT", GroupRule.byY(60, 1, new int[]{10, 10, 5, 5, 5, 5},
-                new int[]{0, 0, 5, 5, 0, 0}, 40, 10, 5, 5));
+                new int[]{0, 0, 5, 5, 0, 0}, new int[]{0, 0, 2, 1, 0, 0}, 40, 10, 5, 5));
         rules.put("A02-MIDDLE", GroupRule.byY(60, 7, new int[]{5, 5, 5, 5, 5, 5},
-                new int[]{5, 5, 0, 0, 0, 0}, 30, 10, 14, 6));
+                new int[]{5, 5, 0, 0, 0, 0}, new int[]{2, 1, 0, 0, 0, 0}, 30, 10, 14, 6));
         rules.put("A02-BACK", GroupRule.byY(80, 13, new int[]{5, 5, 5, 5, 0, 0, 0, 0},
-                new int[]{0, 0, 0, 0, 5, 5, 0, 0}, 20, 10, 41, 9));
-        rules.put("A03-FRONT", GroupRule.generic(60, 25, 10, 19, 6));
-        rules.put("A03-MIDDLE", GroupRule.generic(60, 25, 10, 19, 6));
-        rules.put("A03-BACK", GroupRule.generic(80, 27, 16, 29, 8));
-        rules.put("A04-FRONT", GroupRule.generic(30, 6, 9, 12, 3));
-        rules.put("A04-MIDDLE", GroupRule.generic(30, 8, 10, 9, 3));
-        rules.put("A04-BACK", GroupRule.generic(40, 8, 11, 18, 3));
+                new int[]{0, 0, 0, 0, 5, 5, 0, 0}, new int[]{0, 0, 0, 0, 2, 1, 0, 0}, 20, 10, 41, 9));
+        rules.put("A03-FRONT", GroupRule.generic(60, 25, 10, 7, 3, 19, 6));
+        rules.put("A03-MIDDLE", GroupRule.generic(60, 25, 10, 7, 3, 19, 6));
+        rules.put("A03-BACK", GroupRule.generic(80, 27, 16, 14, 2, 29, 8));
+        rules.put("A04-FRONT", GroupRule.generic(30, 6, 9, 3, 6, 12, 3));
+        rules.put("A04-MIDDLE", GroupRule.generic(30, 8, 10, 4, 6, 9, 3));
+        rules.put("A04-BACK", GroupRule.generic(40, 8, 11, 5, 6, 18, 3));
         return rules;
     }
 
@@ -412,19 +317,21 @@ public class SeedDataService {
                     "区域种子统计不一致: " + entry.getKey());
         }
 
-        List<String> a01Expected = List.of("0,0,0,4,6,10,5,5,5,10,10,10,10,10,10,10,10,10,10,10");
+        List<String> a01Expected = List.of("0,0,0,5,5,10,5,5,5,10,10,10,10,10,10,10,10,10,10,10");
         List<String> a02Expected = List.of("20,20,15,15,10,10,15,15,10,10,10,10,10,10,10,10,5,5,0,0");
         require(availableByY(locations, "A01").equals(a01Expected.get(0)), "A01 Y 空位分布不一致");
         require(availableByY(locations, "A02").equals(a02Expected.get(0)), "A02 Y 空位分布不一致");
 
-        Map<String, Long> singleEmptyByAisle = singleEmptyByAisle(locations);
-        require(singleEmptyByAisle.getOrDefault("A01", 0L) == 3
-                        && singleEmptyByAisle.getOrDefault("A02", 0L) == 6
-                        && singleEmptyByAisle.getOrDefault("A03", 0L) == 36
-                        && singleEmptyByAisle.getOrDefault("A04", 0L) == 1,
-                "单空库位分布不符合种子规则");
-        require(innerEmptyWithOccupiedOuter(locations) == 0,
-                "测试库位不得出现内空外有");
+        long disabledGroups = doubleGroups(locations).stream().filter(group -> both(group, LocationStatus.DISABLED)).count();
+        long occupiedGroups = doubleGroups(locations).stream().filter(group -> both(group, LocationStatus.OCCUPIED)).count();
+        long innerHalfGroups = doubleGroups(locations).stream().filter(group -> group.inner().getStatus() == LocationStatus.OCCUPIED
+                && group.outer().getStatus() == LocationStatus.AVAILABLE).count();
+        long outerHalfGroups = doubleGroups(locations).stream().filter(group -> group.outer().getStatus() == LocationStatus.OCCUPIED
+                && group.inner().getStatus() == LocationStatus.AVAILABLE).count();
+        long emptyGroups = doubleGroups(locations).stream().filter(group -> both(group, LocationStatus.AVAILABLE)).count();
+        require(disabledGroups == 60 && occupiedGroups == 200 && innerHalfGroups == 80
+                        && outerHalfGroups == 40 && emptyGroups == 220,
+                "双托组种子结构不一致");
     }
 
     private String availableByY(List<WarehouseLocationEntity> locations, String aisle) {
@@ -437,37 +344,17 @@ public class SeedDataService {
                 .collect(java.util.stream.Collectors.joining(","));
     }
 
-    private Map<String, Long> singleEmptyByAisle(List<WarehouseLocationEntity> locations) {
-        Map<String, WarehouseLocationEntity> byCode = locations.stream()
-                .collect(java.util.stream.Collectors.toMap(WarehouseLocationEntity::getCode, value -> value));
-        Map<String, Long> result = new HashMap<>();
-        locations.stream()
-                .filter(location -> location.getPairedXCode() == null
-                        && location.getStatus() == LocationStatus.AVAILABLE)
-                .forEach(location -> result.merge(location.getAisleCode(), 1L, Long::sum));
-        locations.stream()
-                .filter(location -> location.getSide().name().equals("INNER"))
-                .forEach(inner -> {
-                    WarehouseLocationEntity outer = byCode.get(inner.getPairedXCode() + "-"
-                            + inner.getYCode() + "-" + inner.getZCode());
-                    if (inner.getStatus() == LocationStatus.OCCUPIED
-                            && outer != null && outer.getStatus() == LocationStatus.AVAILABLE) {
-                        result.merge(inner.getAisleCode(), 1L, Long::sum);
-                    }
-                });
-        return result;
-    }
-
-    private long innerEmptyWithOccupiedOuter(List<WarehouseLocationEntity> locations) {
+    private List<DoubleGroup> doubleGroups(List<WarehouseLocationEntity> locations) {
         Map<String, WarehouseLocationEntity> byCode = locations.stream()
                 .collect(java.util.stream.Collectors.toMap(WarehouseLocationEntity::getCode, value -> value));
         return locations.stream()
-                .filter(location -> location.getSide().name().equals("INNER")
-                        && location.getStatus() == LocationStatus.AVAILABLE)
-                .map(location -> byCode.get(location.getPairedXCode() + "-"
-                        + location.getYCode() + "-" + location.getZCode()))
-                .filter(outer -> outer != null && outer.getStatus() == LocationStatus.OCCUPIED)
-                .count();
+                .filter(location -> location.getSide().name().equals("INNER"))
+                .map(inner -> new DoubleGroup(inner, byCode.get(inner.getPairedXCode() + "-" + inner.getYCode() + "-" + inner.getZCode())))
+                .toList();
+    }
+
+    private boolean both(DoubleGroup group, LocationStatus status) {
+        return group.inner().getStatus() == status && group.outer().getStatus() == status;
     }
 
     private void require(boolean condition, String message) {
@@ -478,6 +365,7 @@ public class SeedDataService {
     private void setOccupied(DoubleGroup group) { setOccupied(group.inner()); setOccupied(group.outer()); }
     private void setDisabled(DoubleGroup group) { setDisabled(group.inner()); setDisabled(group.outer()); }
     private void setInnerOccupied(DoubleGroup group) { setOccupied(group.inner()); setAvailable(group.outer()); }
+    private void setOuterOccupied(DoubleGroup group) { setAvailable(group.inner()); setOccupied(group.outer()); }
     private void setAvailable(WarehouseLocationEntity location) { location.setStatus(LocationStatus.AVAILABLE); }
     private void setOccupied(WarehouseLocationEntity location) { location.setStatus(LocationStatus.OCCUPIED); }
     private void setDisabled(WarehouseLocationEntity location) { location.setStatus(LocationStatus.DISABLED); }
@@ -523,18 +411,19 @@ public class SeedDataService {
     }
 
     private record GroupRule(int groupCount, int firstY, int[] emptyByY, int[] halfByY,
-                             int emptyCount, int halfCount,
-                             int occupiedBothCount, int disabledBothCount) {
+                             int[] outerOccupiedHalfByY, int emptyCount, int halfCount,
+                             int occupiedBothCount, int disabledBothCount,
+                             int innerOccupiedHalfCount, int outerOccupiedHalfCount) {
         private static GroupRule byY(int groups, int firstY, int[] emptyByY, int[] halfByY,
-                                     int empty, int half, int occupied, int disabled) {
-            return new GroupRule(groups, firstY, emptyByY, halfByY,
-                    empty, half, occupied, disabled);
+                                     int[] outerHalfByY, int empty, int half, int occupied, int disabled) {
+            return new GroupRule(groups, firstY, emptyByY, halfByY, outerHalfByY,
+                    empty, half, occupied, disabled, 0, 0);
         }
 
-        private static GroupRule generic(int groups, int empty, int half,
-                                         int occupied, int disabled) {
-            return new GroupRule(groups, 0, null, null, empty, half,
-                    occupied, disabled);
+        private static GroupRule generic(int groups, int empty, int half, int innerHalf,
+                                         int outerHalf, int occupied, int disabled) {
+            return new GroupRule(groups, 0, null, null, null, empty, half,
+                    occupied, disabled, innerHalf, outerHalf);
         }
 
     }

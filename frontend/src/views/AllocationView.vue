@@ -306,10 +306,13 @@ onMounted(() => {
                       >
                         <div class="region-card-main">
                           <div class="region-name">{{ region.regionLabel }}</div>
-                          <div class="region-capacity"><strong>{{ region.availableLocations }}</strong><span>/ {{ region.totalLocations }}</span></div>
+                          <div class="region-capacity">
+                            <span class="region-capacity-label">可用 / 总库位</span>
+                            <strong>{{ region.availableLocations }}</strong>
+                            <span class="region-capacity-total">/ {{ region.totalLocations }}</span>
+                          </div>
                         </div>
                         <div class="region-card-support">
-                          <span class="region-capacity-label">可用 / 总库位</span>
                           <span class="region-temporary">本次占用 {{ region.temporaryOccupiedLocations }}</span>
                           <span class="region-meta">单空 {{ region.singleEmptyLocations }} · 双空 {{ region.doubleEmptyGroups }} 组</span>
                         </div>

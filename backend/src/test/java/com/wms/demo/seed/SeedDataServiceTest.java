@@ -47,10 +47,11 @@ class SeedDataServiceTest {
         assertThat(availableByY(locations, "A02")).isEqualTo("20,20,15,15,10,10,15,15,10,10,10,10,10,10,10,10,5,5,0,0");
 
         Map<String, Long> singleEmptyByAisle = singleEmptyByAisle(locations, byCode);
-        assertThat(singleEmptyByAisle.getOrDefault("A01", 0L)).isZero();
-        assertThat(singleEmptyByAisle.getOrDefault("A02", 0L)).isZero();
-        assertThat(singleEmptyByAisle.getOrDefault("A04", 0L)).isZero();
-        assertThat(singleEmptyByAisle.getOrDefault("A03", 0L)).isEqualTo(28L);
+        assertThat(singleEmptyByAisle.getOrDefault("A01", 0L)).isEqualTo(3L);
+        assertThat(singleEmptyByAisle.getOrDefault("A02", 0L)).isEqualTo(6L);
+        assertThat(singleEmptyByAisle.getOrDefault("A03", 0L)).isEqualTo(36L);
+        assertThat(singleEmptyByAisle.getOrDefault("A04", 0L)).isEqualTo(1L);
+        assertThat(innerEmptyWithOccupiedOuter(locations, byCode)).isZero();
     }
 
     private String availableByY(List<WarehouseLocationEntity> locations, String aisle) {
@@ -78,5 +79,16 @@ class SeedDataServiceTest {
                     }
                 });
         return result;
+    }
+
+    private long innerEmptyWithOccupiedOuter(List<WarehouseLocationEntity> locations,
+                                              Map<String, WarehouseLocationEntity> byCode) {
+        return locations.stream()
+                .filter(location -> location.getSide().name().equals("INNER")
+                        && location.getStatus() == LocationStatus.AVAILABLE)
+                .map(location -> byCode.get(location.getPairedXCode() + "-"
+                        + location.getYCode() + "-" + location.getZCode()))
+                .filter(outer -> outer != null && outer.getStatus() == LocationStatus.OCCUPIED)
+                .count();
     }
 }
