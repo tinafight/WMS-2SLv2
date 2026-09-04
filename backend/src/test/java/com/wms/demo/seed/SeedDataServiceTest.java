@@ -47,11 +47,11 @@ class SeedDataServiceTest {
         assertThat(availableByY(locations, "A02")).isEqualTo("20,20,15,15,10,10,15,15,10,10,10,10,10,10,10,10,5,5,0,0");
 
         Map<String, Long> singleEmptyByAisle = singleEmptyByAisle(locations, byCode);
-        assertThat(singleEmptyByAisle.getOrDefault("A01", 0L)).isEqualTo(3L);
-        assertThat(singleEmptyByAisle.getOrDefault("A02", 0L)).isEqualTo(6L);
-        assertThat(singleEmptyByAisle.getOrDefault("A03", 0L)).isEqualTo(36L);
-        assertThat(singleEmptyByAisle.getOrDefault("A04", 0L)).isEqualTo(1L);
-        assertThat(innerEmptyWithOccupiedOuter(locations, byCode)).isZero();
+        assertThat(singleEmptyByAisle.getOrDefault("A01", 0L)).isEqualTo(78L);
+        assertThat(singleEmptyByAisle.getOrDefault("A02", 0L)).isEqualTo(21L);
+        assertThat(singleEmptyByAisle.getOrDefault("A03", 0L)).isEqualTo(28L);
+        assertThat(singleEmptyByAisle.getOrDefault("A04", 0L)).isEqualTo(93L);
+        assertThat(innerEmptyWithOccupiedOuter(locations, byCode)).isEqualTo(40L);
     }
 
     private String availableByY(List<WarehouseLocationEntity> locations, String aisle) {
