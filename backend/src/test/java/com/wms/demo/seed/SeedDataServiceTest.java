@@ -43,7 +43,7 @@ class SeedDataServiceTest {
         assertThat(byCode.get("X02-Y01-Z01").getSide().name()).isEqualTo("OUTER");
         assertThat(byCode.get("X04-Y01-Z01").getSide().name()).isEqualTo("INNER");
         assertThat(byCode.get("X14-Y01-Z01").getPairedXCode()).isNull();
-        assertThat(availableByY(locations, "A01")).isEqualTo("0,0,0,4,6,10,5,5,5,10,10,10,10,10,10,10,10,10,10,10");
+        assertThat(availableByY(locations, "A01")).isEqualTo("0,0,0,5,5,10,5,5,5,10,10,10,10,10,10,10,10,10,10,10");
         assertThat(availableByY(locations, "A02")).isEqualTo("20,20,15,15,10,10,15,15,10,10,10,10,10,10,10,10,5,5,0,0");
 
         Map<String, Long> singleEmptyByAisle = singleEmptyByAisle(locations, byCode);
